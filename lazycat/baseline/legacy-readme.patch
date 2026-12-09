@@ -1,0 +1,48 @@
+diff --git a/README.md b/README.md
+index e0adf982a..aab35c7c6 100644
+--- a/README.md
++++ b/README.md
+@@ -329,7 +329,42 @@ Docker Desktop (macOS/Windows) usually resolves `host.docker.internal` without `
+ </details>
+ 
+ <details>
+-<summary><b>Option 4 — CLI Only</b> · no Web UI, from a source checkout</summary>
++<summary><b>Option 4 — Lazycat MicroServer LPK</b> · build and install on Lazycat</summary>
++
++This checkout includes Lazycat MicroServer packaging files:
++
++- `package.yml`
++- `lzc-manifest.yml`
++- `lzc-build.yml`
++- `lzc-content/lazycat-injects/lzc-file-chooser-inject.js`
++
++Build the LPK from the repository root:
++
++```bash
++lzc-cli project release
++```
++
++The release command writes an LPK under `dist/`, for example:
++
++```text
++dist/cloud.lazycat.app.deeptutor-v1.4.10.lpk
++```
++
++Install it to your Lazycat MicroServer:
++
++```bash
++lzc-cli app install dist/cloud.lazycat.app.deeptutor-v1.4.10.lpk
++```
++
++The LPK runs the main DeepTutor service plus an internal `sandbox-runner`
++sidecar for code execution. Persistent app data is stored under
++`/lzcapp/var/data`, and the Lazycat file picker is enabled through browser-side
++`application.injects`.
++
++</details>
++
++<details>
++<summary><b>Option 5 — CLI Only</b> · no Web UI, from a source checkout</summary>
+ 
+ When you don't need the Web UI. The CLI-only package is installed from a source checkout, not from PyPI.
+ 

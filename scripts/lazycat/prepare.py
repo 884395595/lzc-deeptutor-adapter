@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Generate Lazycat build inputs without changing upstream Dockerfiles."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def replace_checked(text: str, old: str, new: str, *, count: int) -> str:
+    actual = text.count(old)
+    if actual != count:
+        raise ValueError(
+            f"Upstream Dockerfile changed: expected {count} occurrences of {old!r}, "
+            f"found {actual}. Review the Lazycat adaptation before building."
+        )
+    return text.replace(old, new)
+
+
+def prepare_dockerfiles() -> None:
+    main = (ROOT / "Dockerfile").read_text()
+    main = replace_checked(
+        main, "FROM python:3.11-slim AS ", "FROM python:3.11-slim-bookworm AS ", count=2
+    )
+    main = replace_checked(
+        main, "https://sh.rustup.rs | sh -s -- -y",
+        "https://sh.rustup.rs | sh -s -- -y --profile minimal", count=1
+    )
+    for stream, fd in (("stdout", 1), ("stderr", 2)):
+        # Preserve the old LPK workaround for supervisor opening /dev/fd.
+        # Bound each log so a long-running container cannot fill /tmp.
+        main = replace_checked(
+            main, f"{stream}_logfile=/dev/fd/{fd}\n{stream}_logfile_maxbytes=0",
+            f"{stream}_logfile=/tmp/deeptutor-backend.{stream}.log\n"
+            f"{stream}_logfile_maxbytes=10MB\n{stream}_logfile_backups=2",
+            count=4,
+        )
+    # The global replacements above affect both programs. Give each its own log.
+    main = re.sub(
+        r"(\[program:frontend\][\s\S]*?)(?=EOF)",
+        lambda match: match[0].replace("/tmp/deeptutor-backend.", "/tmp/deeptutor-frontend."),
+        main,
+    )
+    if "FROM runtime-base AS production" not in main:
+        raise ValueError("Upstream production target changed; review before building")
+    main += "\n# lzc-cli builds the last stage: always package the production image.\nFROM production AS lazycat\n"
+    runner = replace_checked(
+        (ROOT / "Dockerfile.runner").read_text(),
+        "FROM python:3.11-slim\n", "FROM python:3.11-slim-bookworm\n", count=1
+    )
+    # Match the main image's HTTPS/retry policy; plain HTTP package downloads
+    # can stall on networks where HTTPS works normally.
+    runner = replace_checked(
+        runner, "\nRUN apt-get update && apt-get install -y --no-install-recommends",
+        "\nRUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' "
+        "/etc/apt/sources.list.d/debian.sources "
+        "&& apt-get -o Acquire::Retries=3 update "
+        "&& apt-get -o Acquire::Retries=3 install -y --no-install-recommends",
+        count=1,
+    )
+    (ROOT / "Dockerfile.lazycat").write_text(main)
+    (ROOT / "Dockerfile.runner.lazycat").write_text(runner)
+
+
+def registry_build(main_image: str, runner_image: str) -> None:
+    # A registry LPK needs no device login and no embedded image build. Keep
+    # compose overrides identical to the source-build variant.
+    image_pattern = r"[a-z0-9][a-z0-9._:/@-]+"
+    for value in (main_image, runner_image):
+        if not re.fullmatch(image_pattern, value):
+            raise ValueError(f"Invalid image reference: {value!r}")
+    dist = ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    manifest = (ROOT / "lzc-manifest.yml").read_text()
+    manifest = replace_checked(manifest, "image: embed:deeptutor", f"image: {main_image}", count=1)
+    manifest = replace_checked(manifest, "image: embed:sandbox-runner", f"image: {runner_image}", count=1)
+    (dist / "lzc-manifest.registry.yml").write_text(manifest)
+    build = (ROOT / "lzc-build.yml").read_text()
+    build = build[build.index("manifest:"):]
+    build = build.replace("manifest: lzc-manifest.yml", "manifest: dist/lzc-manifest.registry.yml", 1)
+    build = re.sub(r"(?m)^images:\n[\s\S]*?(?=^compose_override:)", "", build, count=1)
+    (dist / "lzc-build.registry.yml").write_text(build)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--main-image", help="Published main image, preferably with @sha256 digest")
+    parser.add_argument("--runner-image", help="Published runner image, preferably with @sha256 digest")
+    args = parser.parse_args()
+    if bool(args.main_image) != bool(args.runner_image):
+        parser.error("--main-image and --runner-image must be supplied together")
+    prepare_dockerfiles()
+    (ROOT / "dist").mkdir(exist_ok=True)
+    if args.main_image:
+        registry_build(args.main_image, args.runner_image)
+    print("Lazycat build inputs prepared")
+
+
+if __name__ == "__main__":
+    main()

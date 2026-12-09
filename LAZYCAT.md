@@ -1,0 +1,124 @@
+# DeepTutor 懒猫微服打包维护
+
+维护仓库计划地址：<https://gitee.com/rich_mona/lzc-deeptutor>。
+上游：<https://github.com/HKUDS/DeepTutor>。
+本次迁移的来源和逐项差异见 [迁移记录](lazycat/MIGRATION.md)。
+
+## 仓库结构
+
+保留完整上游 Git 历史，当前工作分支为 `lazycat/main`。`upstream` 指向官方仓库，
+`origin` 指向自己的 Gitee 仓库，`legacy` 指向旧打包仓库，仅用于追溯。
+这些 remote 已在当前本地副本设置；从 Gitee 重新克隆时，需要自行添加：
+
+```bash
+git remote add upstream https://github.com/HKUDS/DeepTutor.git
+git remote add legacy https://github.com/whoamihappyhacking/lzc-deeptutor.git
+```
+
+| 文件 | 用途 |
+| --- | --- |
+| `package.yml` | 包 ID、版本、权限及商店元数据 |
+| `lzc-manifest.yml` | 路由、服务、健康检查、持久化及文件选择器注入 |
+| `lzc-build.yml` | 本地源码构建、嵌入两个镜像、运行时 tmpfs 及沙箱限制 |
+| `scripts/lazycat/prepare.py` | 从上游 Dockerfile 生成懒猫构建文件，遇到不匹配的上游改动时停止 |
+| `scripts/lazycat/build.sh` | 源码打包或使用两个已发布镜像打包 |
+| `lzc-content/` | 随 LPK 分发的文件选择器脚本 |
+| `lazycat/baseline/` | 原仓库补丁、商店包配置及镜像来源证据 |
+
+`Dockerfile` 和 `Dockerfile.runner` 保持上游原样；生成的 `Dockerfile.lazycat`、
+`Dockerfile.runner.lazycat` 和 `dist/` 不提交到 Git。
+
+## 首次迁移到 Gitee
+
+登录 `rich_mona`，创建空仓库 `lzc-deeptutor`，不要初始化 README 或许可证。
+创建地址：<https://gitee.com/projects/new>。然后在本仓库执行：
+
+```bash
+git remote -v
+git push -u origin HEAD:main
+```
+
+已有完整的上游历史和许可证，不需要重新初始化 Git，也不需要推送上游所有标签。
+Gitee 的代码托管与镜像托管是两件事；源码内嵌打包不要求维护公网镜像仓库。
+上游自带的 `.github/workflows/` 在 Gitee 不会自动运行，本方案使用本地构建。
+
+## 从源码构建 LPK
+
+需要 Linux、Python 3、Docker Buildx 及 `lzc-cli 2.0.9`，构建时需要访问
+Docker Hub、npm、PyPI 和 Rust 下载站点。首次构建会安装完整上游依赖。
+
+```bash
+npm install -g @lazycatcloud/lzc-cli@2.0.9
+bash scripts/lazycat/build.sh
+```
+
+输出 `dist/deeptutor.lpk`。`lzc-build.yml` 使用本地 builder，
+CLI 2.0.9 的纯本地构建默认目标为 `linux/amd64`，不会自动探测设备架构。
+ARM64 设备应通过下面的镜像构建方式指定 `--platform linux/arm64`。
+
+构建完成后，可在测试设备安装：
+
+```bash
+lzc-cli app install dist/deeptutor.lpk
+```
+
+## 使用自己发布的镜像打包
+
+如果需要重复分发小体积的 LPK，可先构建并推送到自己的公网镜像仓库。
+`REGISTRY_PREFIX` 和 `IMAGE_TAG` 由维护者提供，不依赖原维护者账号。
+
+```bash
+python3 scripts/lazycat/prepare.py
+export REGISTRY_PREFIX=your-public-registry/your-namespace
+export IMAGE_TAG=1.7.5-lzc1
+docker buildx build --platform linux/amd64 -f Dockerfile.lazycat \
+  -t "$REGISTRY_PREFIX/deeptutor:$IMAGE_TAG" --push .
+docker buildx build --platform linux/amd64 -f Dockerfile.runner.lazycat \
+  -t "$REGISTRY_PREFIX/deeptutor-runner:$IMAGE_TAG" --push .
+bash scripts/lazycat/build.sh \
+  "$REGISTRY_PREFIX/deeptutor:$IMAGE_TAG" \
+  "$REGISTRY_PREFIX/deeptutor-runner:$IMAGE_TAG"
+```
+
+建议实际分发时传入 `registry/name@sha256:...` 固定镜像内容。构建脚本会生成
+`dist/lzc-manifest.registry.yml` 和 `dist/lzc-build.registry.yml`，保留与内嵌方案
+相同的注入、存储及 Compose 覆盖。镜像必须能被微服拉取。
+
+如果以后提交到应用商店，需要先对两个公网镜像分别执行
+`lzc-cli appstore copy-image <镜像地址>`，再把返回的两个
+`registry.lazycat.cloud/...` 地址传给 `build.sh` 重新打包。
+
+## 后续同步上游
+
+```bash
+git fetch upstream --tags
+git merge --no-edit upstream/main
+# 若只跟随正式版，可将上面的 upstream/main 换成审核过的版本标签。
+python3 scripts/lazycat/prepare.py
+```
+
+然后更新 `package.yml` 的版本，并检查 `lzc-manifest.yml` 的端口、健康检查、
+工作区挂载是否仍与上游 `docker-compose.yml` 一致。适配脚本若报
+`Upstream Dockerfile changed`，应审阅生成规则；不要直接跳过检查。
+同一上游版本的再次打包也应使用新的包版本，避免相同版本对应不同内容。
+
+重新构建、验证后提交并 `git push`。包版本与上游提交的关系记录在迁移记录中；
+这次使用的是最新 `main` 快照，不能把它视为与 `v1.7.5` 标签完全相同。
+
+## 运行与升级验证
+
+应用 ID 保持 `cloud.lazycat.app.deeptutor`，域名及持久化根目录保持不变。
+`/lzcapp/var/data` 挂载到主容器 `/app/data`；原工作区另以 `/workspace`
+挂载。沙箱读取 `/workspace`，只可写其 `outputs/`，并只读访问安装后的 CLI
+工具目录，不再挂载整个 `data/users`。新聊天工作区由上游放在
+`/workspace/outputs/.deeptutor/chat/` 下，与两个容器的路径保持一致。
+
+文件选择器使用浏览器注入和 `/_lzc/files/home`，没有增加容器文稿访问权限。
+沿用商店包的 `ios`、`android` 不支持标记；移动端需单独验收后再放开。
+当前采用上游默认的单 worker、内存协调及 SQLite，无须新增 Redis 或 PocketBase。
+若已有设置启用了多 worker 或 Redis，则需要配套配置相应服务。
+
+在真实设备升级前，备份应用的完整持久化数据。LPK 包本身不包含用户数据。
+验收应覆盖：首次启动、原设置和知识库加载、流式聊天/WebSocket、上传与下载、
+沙箱生成文件、已安装 CLI 工具、重启后数据保存。跨版本的数据兼容性以这次
+实际升级验证为准。Supervisor 日志位于 `/tmp/deeptutor-*.log`，设置了轮转。

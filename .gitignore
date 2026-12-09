@@ -295,3 +295,8 @@ dmypy.json
 *.mp3
 *.wav
 *.ogg
+
+# Generated Lazycat build inputs and packages
+/Dockerfile.lazycat
+/Dockerfile.runner.lazycat
+*.lpk

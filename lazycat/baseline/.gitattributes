@@ -1,0 +1,2 @@
+# Preserve historical patch context, including blank context lines.
+*.patch -whitespace

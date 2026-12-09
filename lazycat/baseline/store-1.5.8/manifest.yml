@@ -1,0 +1,60 @@
+application:
+  subdomain: deeptutor
+  routes:
+    - /=http://deeptutor.cloud.lazycat.app.deeptutor.lzcapp:3782
+  injects:
+    - id: open-save-chooser
+      'on': browser
+      when:
+        - /*
+      do:
+        - src: >-
+            file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+          params:
+            diskRoot: /_lzc/files/home
+            fallbackMime: application/octet-stream
+            locale: auto
+            hooks:
+              fileSystemAccess: true
+              fileInput: true
+services:
+  deeptutor:
+    image: registry.lazycat.cloud/aixinyin/hkuds/deeptutor:b3168975ba5feb88
+    environment:
+      - TZ=Asia/Shanghai
+      - >-
+        DEEPTUTOR_SANDBOX_RUNNER_URL=http://sandbox-runner.cloud.lazycat.app.deeptutor.lzcapp:8900
+    binds:
+      - /lzcapp/var/data:/app/data
+    depends_on:
+      - sandbox-runner
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - /app/healthcheck.py
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+  sandbox-runner:
+    image: registry.lazycat.cloud/medium/rich_lzc/deeptutor-runner:5cf506c2cd35691b
+    environment:
+      - >-
+        DEEPTUTOR_RUNNER_ALLOWED_WORKDIRS=/app/data/user/workspace:/app/data/users
+    binds:
+      - /lzcapp/var/data/user/workspace:/app/data/user/workspace
+      - /lzcapp/var/data/users:/app/data/users
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - '-c'
+        - >-
+          import urllib.request,sys; sys.exit(0 if
+          urllib.request.urlopen('http://localhost:8900/health',timeout=3).status==200
+          else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

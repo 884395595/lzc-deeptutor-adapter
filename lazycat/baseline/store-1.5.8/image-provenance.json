@@ -1,0 +1,34 @@
+{
+  "deeptutor": {
+    "image": "registry.lazycat.cloud/aixinyin/hkuds/deeptutor:b3168975ba5feb88",
+    "created": "2026-08-02T05:27:47.344616745Z",
+    "architecture": "amd64",
+    "os": "linux",
+    "labels": {
+      "cloud.lazycat.image.maintainer": "aixinyin",
+      "cloud.lazycat.image.origin_hash": "sha256:46d1a2b4b9521c1a576315e4fec3cbd693e98b9cf250c83f29275abd6963a78d",
+      "cloud.lazycat.image.origin_image": "ghcr.io/hkuds/deeptutor:latest",
+      "description": "DeepTutor: AI-Powered Personalized Learning Assistant",
+      "maintainer": "DeepTutor Team",
+      "org.opencontainers.image.created": "2026-08-02T05:24:44.248Z",
+      "org.opencontainers.image.description": "DeepTutor: Lifelong Personalized Tutoring. https://deeptutor.info/.",
+      "org.opencontainers.image.licenses": "Apache-2.0",
+      "org.opencontainers.image.revision": "5a197bd143b8c644b1a33783f39bed40a5329a56",
+      "org.opencontainers.image.source": "https://github.com/HKUDS/DeepTutor",
+      "org.opencontainers.image.title": "DeepTutor",
+      "org.opencontainers.image.url": "https://github.com/HKUDS/DeepTutor",
+      "org.opencontainers.image.version": "1.5.8"
+    }
+  },
+  "sandbox-runner": {
+    "image": "registry.lazycat.cloud/medium/rich_lzc/deeptutor-runner:5cf506c2cd35691b",
+    "created": "2026-06-24T17:30:19.316182346+08:00",
+    "architecture": "amd64",
+    "os": "linux",
+    "labels": {
+      "cloud.lazycat.image.maintainer": "medium",
+      "cloud.lazycat.image.origin_hash": "sha256:0ce13fec7244961ddab9c35bb4f2e211bb7b9af2cae534e75190dbc2207e6787",
+      "cloud.lazycat.image.origin_image": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/deeptutor-runner:latest"
+    }
+  }
+}
