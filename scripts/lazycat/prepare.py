@@ -4,10 +4,18 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def build_mirror(name: str) -> str:
+    value = os.environ.get(name, "").strip().rstrip("/")
+    if value and not re.fullmatch(r"https?://[A-Za-z0-9][A-Za-z0-9._:/-]*", value):
+        raise ValueError(f"{name} must be an HTTP(S) URL without credentials or shell characters")
+    return value
 
 
 def replace_checked(text: str, old: str, new: str, *, count: int) -> str:
@@ -61,6 +69,35 @@ def prepare_dockerfiles() -> None:
         "&& apt-get -o Acquire::Retries=3 install -y --no-install-recommends",
         count=1,
     )
+    # Optional build-host mirrors affect generated inputs only. Keep upstream
+    # files and the default build independent of a particular network.
+    if mirror := build_mirror("LAZYCAT_DEBIAN_MIRROR"):
+        main = main.replace("https://deb.debian.org", mirror)
+        runner = runner.replace("https://deb.debian.org", mirror)
+    if mirror := build_mirror("LAZYCAT_NPM_REGISTRY"):
+        main = replace_checked(
+            main, "RUN npm config set fetch-timeout",
+            f"RUN npm config set registry {mirror} && npm config set fetch-timeout", count=1
+        )
+    if mirror := build_mirror("LAZYCAT_PYPI_INDEX_URL"):
+        main = replace_checked(
+            main, "RUN pip install --upgrade pip",
+            f"ENV PIP_INDEX_URL={mirror}\nRUN pip install --upgrade pip", count=1
+        )
+        runner = replace_checked(
+            runner, "RUN pip install --no-cache-dir",
+            f"RUN PIP_INDEX_URL={mirror} pip install --no-cache-dir", count=1
+        )
+    rust_environment = []
+    for name in ("RUSTUP_DIST_SERVER", "RUSTUP_UPDATE_ROOT"):
+        if mirror := build_mirror("LAZYCAT_" + name):
+            rust_environment.append(f"{name}={mirror}")
+    if rust_environment:
+        rust_comment = "# Rust is required for building tiktoken and other packages without pre-built wheels\n"
+        main = replace_checked(
+            main, rust_comment,
+            rust_comment + "ENV " + " ".join(rust_environment) + "\n", count=1
+        )
     (ROOT / "Dockerfile.lazycat").write_text(main)
     (ROOT / "Dockerfile.runner.lazycat").write_text(runner)
 

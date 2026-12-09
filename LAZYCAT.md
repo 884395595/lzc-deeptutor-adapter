@@ -56,6 +56,20 @@ bash scripts/lazycat/build.sh
 CLI 2.0.9 的纯本地构建默认目标为 `linux/amd64`，不会自动探测设备架构。
 ARM64 设备应通过下面的镜像构建方式指定 `--platform linux/arm64`。
 
+如果构建机访问默认下载站点较慢，可只为本次构建设置镜像源：
+
+```bash
+export LAZYCAT_DEBIAN_MIRROR=https://mirrors.ustc.edu.cn
+export LAZYCAT_NPM_REGISTRY=https://registry.npmmirror.com
+export LAZYCAT_PYPI_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+export LAZYCAT_RUSTUP_DIST_SERVER=https://rsproxy.cn
+export LAZYCAT_RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
+bash scripts/lazycat/build.sh
+```
+
+这些设置只影响生成的构建文件；未设置时生成结果与原有配置相同。
+Debian 参数使用镜像站根地址，脚本会保留 `/debian` 和 `/debian-security` 路径。
+
 构建完成后，可在测试设备安装：
 
 ```bash
