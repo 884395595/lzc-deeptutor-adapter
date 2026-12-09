@@ -147,6 +147,9 @@ python3 scripts/lazycat/prepare.py
 挂载。沙箱读取 `/workspace`，只可写其 `outputs/`，并只读访问安装后的 CLI
 工具目录，不再挂载整个 `data/users`。新聊天工作区由上游放在
 `/workspace/outputs/.deeptutor/chat/` 下，与两个容器的路径保持一致。
+微服清单的 `binds` 只写源和目标路径；只读权限在 `lzc-build.yml` 的
+`compose_override.volumes` 中声明，并使用运行时 `LAZYCAT_DEPLOY_ID` 解析
+对应的应用数据目录。不要在 `binds` 中追加 Docker 的 `:ro` 后缀。
 
 沙箱 Python 启动时通过 `lazycat/runner-sitecustomize.py` 将 BLAS、OpenMP 等
 数值库默认线程数设为 1，避免在每条命令默认 512 MiB 的地址空间限制下

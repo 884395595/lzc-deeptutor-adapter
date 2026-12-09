@@ -26,5 +26,8 @@
     "runner_readonly_mounts_workdir_nonroot": true,
     "restart_data_settings_persist": true
   },
-  "device_upgrade_validation": "pending"
+  "device_upgrade_validation": "pending",
+  "status": "superseded",
+  "superseded_by": "1.7.5-aliyun.json",
+  "note": "Historical embedded LPK predates the manifest read-only bind fix; use the Alibaba registry variant or rebuild with --source."
 }

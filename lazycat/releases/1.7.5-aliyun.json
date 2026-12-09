@@ -1,0 +1,24 @@
+{
+  "package": "cloud.lazycat.app.deeptutor",
+  "version": "1.7.5",
+  "platform": "linux/amd64",
+  "mode": "registry",
+  "file": "cloud.lazycat.app.deeptutor-v1.7.5-aliyun.lpk",
+  "size_bytes": 1247232,
+  "sha256": "9d02f6cdb01a2c785eb19162c577212e9fca2bc80e009071945d0caeef454b05",
+  "packaging_commit": "19ad687718cc0737a5c6ec0750cbd038753d3938",
+  "images": {
+    "deeptutor": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor:1.7.5@sha256:924f21d5163b71f8689de44b9beed0c36f9dc1b24345103f7737b57a559e36db",
+    "sandbox-runner": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor-runner:1.7.5@sha256:08a9116fc2eb59e6d9e329ebafda5989e8166e33d1687e8c4763d41d38ace878"
+  },
+  "device_validation": {
+    "upgrade_from": "1.5.8",
+    "old_app_data_and_lpk_backed_up": true,
+    "three_services_healthy": true,
+    "same_data_mount": true,
+    "frontend_and_api_http_200": true,
+    "runner_numpy_pandas_512_mib": true,
+    "readonly_workspace_and_apps": true,
+    "writable_outputs": true
+  }
+}

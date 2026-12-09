@@ -1,9 +1,28 @@
-# DeepTutor 1.7.5 构建与运行验证
+# DeepTutor 1.7.5 构建、运行与设备安装验证
 
 日期：2026-12-09。本次在工作站完成两个镜像及内嵌镜像 LPK 的实际构建。
 CLI：`lzc-cli 2.0.9`；Docker：`29.10.1`；目标：`linux/amd64`。
 
-## 构建产物
+## 当前阿里云镜像版产物
+
+- 文件：`cloud.lazycat.app.deeptutor-v1.7.5-aliyun.lpk`，约 1.2 MiB。
+- SHA-256：`9d02f6cdb01a2c785eb19162c577212e9fca2bc80e009071945d0caeef454b05`。
+- 使用已经验证的同一组镜像，以阿里云地址及固定摘要引用。
+- 通过 `lzc-cli lpk install ... --apk n` 完成商店版 1.5.8 的原地升级；
+  升级前已备份完整应用持久化目录及旧 LPK。
+- 设备上三个服务均 healthy，前端及 API 代理返回 HTTP 200。
+- 设备上通过内部 runner 域名成功执行 NumPy/Pandas，命令内存限制为 512 MiB。
+- 实际容器挂载已核对：原数据目录保留，runner 工作区和 CLI 工具只读，
+  `outputs` 子目录可写。
+
+微服清单不接受 `binds` 的 `:ro` 后缀，已将只读设置改为完整的 Compose
+volume 覆盖，源路径通过设备提供的 `LAZYCAT_DEPLOY_ID` 环境变量解析。
+当前产物记录见 [阿里云镜像版构建记录](releases/1.7.5-aliyun.json)。
+
+## 历史内嵌构建产物（已替换）
+
+以下保留首次工作站构建的追溯信息。旧内嵌 LPK 尚未包含上述微服挂载
+语法修复，应使用当前阿里云版或通过最新脚本重新构建内嵌包。
 
 - 文件：`cloud.lazycat.app.deeptutor-v1.7.5.lpk`。
 - 字节数：`1380043776`，约 1.29 GiB。
@@ -43,8 +62,8 @@ CLI：`lzc-cli 2.0.9`；Docker：`29.10.1`；目标：`linux/amd64`。
 工作站复用入口为 `/data/lpk-builds/run-deeptutor-build.sh`，构建日志在
 `/data/lpk-builds/logs/`，源码和原始产物在 `/data/lpk-builds/lzc-deeptutor/`。
 
-## 尚需设备端验收
+## 尚需交互验收
 
-以上使用独立测试数据，未使用商店 1.5.8 的真实用户数据库。正式设备上的
-旧数据升级、懒猫客户端文件选择器交互、实际模型调用及 ARM64 仍需单独验收。
-原始商店 LPK 本身不包含用户数据，无法替代这些验证。
+已完成现有 1.5.8 数据目录的备份、原地升级及设备端基本运行检查。
+原有聊天和知识库的完整业务功能、懒猫客户端文件选择器交互、实际模型调用
+以及 ARM64 仍需单独验收。
