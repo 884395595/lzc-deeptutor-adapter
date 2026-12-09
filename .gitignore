@@ -302,3 +302,5 @@ dmypy.json
 *.lpk
 /.lzc-cli-cache/
 /.lzc-cli-build*
+/.lazycat-ci/
+/.lazycat-action/

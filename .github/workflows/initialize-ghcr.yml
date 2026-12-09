@@ -1,0 +1,46 @@
+name: Initialize DeepTutor GHCR packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: deeptutor-update-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  initialize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Install pinned registry copier
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.6
+      - name: Authenticate to GHCR with this repository token
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: printf '%s' "${GHCR_TOKEN}" | crane auth login ghcr.io -u "${GHCR_USER}" --password-stdin
+      - name: Seed both packages from the tested baseline without store submission
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          baseline = json.loads(Path('lazycat/ci/baseline.json').read_text())
+          for key, name in [('deeptutor', 'lzc-deeptutor'), ('runner', 'lzc-deeptutor-runner')]:
+              source = baseline['images'][key]
+              target = f"ghcr.io/884395595/{name}:baseline-1.7.5-2f3eada2f7e7"
+              subprocess.run(['crane', 'copy', '--platform', 'linux/amd64', source, target], check=True)
+          PY
+          cat >>"${GITHUB_STEP_SUMMARY}" <<'TEXT'
+          Both GHCR packages have been initialized from the tested main snapshot.
+          These are baseline images, not upstream v1.7.5 release builds.
+          Set BOTH packages Public in GitHub Packages > Package settings > Change visibility.
+          This workflow does not build an LPK or submit a store review.
+          TEXT

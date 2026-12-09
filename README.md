@@ -1,3 +1,6 @@
+> 此仓库用于 DeepTutor 的懒猫适配、GitHub Actions 构建和官方商店更新。
+> 接入入口及发布范围见 [自动更新说明](lazycat/AUTOMATION.md)。下方保留上游介绍。
+
 <div align="center">
 
 <p align="center"><img src="assets/figs/logo/color-full.png" alt="DeepTutor" width="480"></p>

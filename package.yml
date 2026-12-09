@@ -23,6 +23,3 @@ locales:
     description: >-
       Agent-native intelligent learning companion with chat, research, solving,
       knowledge bases, memory, and code execution.
-unsupported_platforms:
-  - ios
-  - android

@@ -1,0 +1,330 @@
+name: Update DeepTutor for LazyCat
+on:
+  push:
+    paths:
+      - .github/workflows/update.yml
+      - lazycat-action.yml
+      - lzc-build*.yml
+      - lzc-manifest.yml
+      - package.yml
+      - lazycat/**
+      - lzc-content/**
+  schedule:
+    - cron: '17 3 * * *' # 11:17 Asia/Shanghai; GitHub may delay execution.
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Check only; uncheck to build images, package and submit review.
+        type: boolean
+        default: true
+      retry-rejected:
+        description: Retry a repaired rejected source with a new application patch.
+        type: boolean
+        default: false
+      force-rebuild:
+        description: Rebuild adapter changes while the same source has a pending review.
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  packages: write
+concurrency:
+  group: deeptutor-update-${{ github.repository }}
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'schedule' && vars.LAZYCAT_AUTO_PUBLISH != 'true') || (github.event_name == 'workflow_dispatch' && inputs.dry-run) }}
+    outputs:
+      real-run: ${{ env.DRY_RUN == 'false' }}
+      version: ${{ steps.lazycat.outputs.version }}
+      package-id: ${{ steps.lazycat.outputs.package-id }}
+      lpk-name: ${{ steps.handoff.outputs.lpk-name }}
+      sha256: ${{ steps.lazycat.outputs.sha256 }}
+      packaged-commit: ${{ steps.handoff.outputs.commit }}
+      changelog: ${{ steps.lazycat.outputs.changelog }}
+      official-store-enabled: ${{ steps.lazycat.outputs.official-store-enabled }}
+      official-review-pending: ${{ steps.lazycat.outputs.official-review-pending }}
+      update-strategy: ${{ steps.lazycat.outputs.update-strategy }}
+    steps:
+      - name: Checkout adapter
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install adapter YAML reader
+        run: python3 -m pip install --disable-pip-version-check 'PyYAML==6.0.3'
+      - name: Validate adapter and prepare guarded packaging configuration
+        run: |
+          python3 lazycat/ci/pipeline.py validate
+          python3 -B lazycat/ci/test_pipeline.py
+      - name: Determine source date
+        id: source-date
+        run: echo "epoch=$(git show -s --format=%ct HEAD)" >>"${GITHUB_OUTPUT}"
+      - name: Discover stable source without changes
+        id: discovery
+        uses: lazycat-adapter/lazycat-action@v1.11.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          operation: check
+          config: lazycat-action.yml
+          dry-run: true
+      - name: Freeze candidate and apply the tested baseline floor
+        id: plan
+        env:
+          PLAN_SOURCE: ${{ steps.discovery.outputs.source-result }}
+          PLAN_VERSION: ${{ steps.discovery.outputs.version }}
+          PLAN_CHANGED: ${{ steps.discovery.outputs.changed }}
+          RETRY_REJECTED: ${{ inputs.retry-rejected || false }}
+          FORCE_REBUILD: ${{ inputs.force-rebuild || false }}
+        run: python3 lazycat/ci/pipeline.py plan
+      - name: Free build space on the disposable GitHub runner
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+      - name: Checkout the exact selected upstream commit
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: HKUDS/DeepTutor
+          ref: ${{ steps.plan.outputs.revision }}
+          path: .lazycat-ci/source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply LazyCat Dockerfile adaptations
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        run: python3 lazycat/ci/pipeline.py prepare
+      - name: Log in to GHCR
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Set up Docker Buildx
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        uses: docker/setup-buildx-action@v4
+      - name: Build and push main image
+        id: main
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .lazycat-ci/source
+          file: .lazycat-ci/source/Dockerfile.lazycat
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ghcr.io/884395595/lzc-deeptutor:${{ steps.plan.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/884395595/lzc-deeptutor-adapter
+            org.opencontainers.image.revision=${{ steps.plan.outputs.revision }}
+          cache-from: type=gha,scope=deeptutor-main
+          cache-to: type=gha,scope=deeptutor-main,mode=max
+      - name: Build and push runner image
+        id: runner
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .lazycat-ci/source
+          file: .lazycat-ci/source/Dockerfile.runner.lazycat
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ghcr.io/884395595/lzc-deeptutor-runner:${{ steps.plan.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/884395595/lzc-deeptutor-adapter
+            org.opencontainers.image.revision=${{ steps.plan.outputs.revision }}
+          cache-from: type=gha,scope=deeptutor-runner
+          cache-to: type=gha,scope=deeptutor-runner,mode=max
+      - name: Test baseline upgrade, persistence and restricted runner execution
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        env:
+          MAIN_IMAGE: ghcr.io/884395595/lzc-deeptutor@${{ steps.main.outputs.digest }}
+          RUNNER_IMAGE: ghcr.io/884395595/lzc-deeptutor-runner@${{ steps.runner.outputs.digest }}
+        run: |
+          python3 lazycat/ci/test_upgrade.py
+          python3 lazycat/ci/pipeline.py receipt
+      - name: Verify anonymous access for the official copy service
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.build == 'true'
+        env:
+          MAIN_IMAGE: ghcr.io/884395595/lzc-deeptutor@${{ steps.main.outputs.digest }}
+          RUNNER_IMAGE: ghcr.io/884395595/lzc-deeptutor-runner@${{ steps.runner.outputs.digest }}
+        run: python3 lazycat/ci/check_public.py
+      - name: Copy both tested images and build the guarded LPK
+        id: lazycat
+        if: env.DRY_RUN == 'false' && steps.plan.outputs.eligible == 'true'
+        uses: lazycat-adapter/lazycat-action@v1.11.0
+        env:
+          LZC_API_TOKEN: ${{ secrets.LZC_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_DATE_EPOCH: ${{ steps.source-date.outputs.epoch }}
+        with:
+          operation: auto
+          config: lazycat-action.yml
+          dry-run: false
+          retry-rejected: ${{ github.event_name == 'workflow_dispatch' && inputs.retry-rejected || false }}
+          force-rebuild: ${{ github.event_name == 'workflow_dispatch' && inputs.force-rebuild || false }}
+      - name: Commit packaged metadata and real executor state
+        if: steps.lazycat.outputs.state-changed == 'true' || steps.lazycat.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.lazycat.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- package.yml lzc-manifest.yml .lazycat-action.lock.yml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: package DeepTutor ${VERSION} [skip ci]"
+            auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w 0)"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Prepare immutable LPK handoff
+        id: handoff
+        if: steps.lazycat.outputs.lpk-path != ''
+        env:
+          LPK_PATH: ${{ steps.lazycat.outputs.lpk-path }}
+          PACKAGE_ID: ${{ steps.lazycat.outputs.package-id }}
+          VERSION: ${{ steps.lazycat.outputs.version }}
+          EXPECTED_SHA256: ${{ steps.lazycat.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "${PACKAGE_ID}" =~ ^[a-zA-Z0-9._-]+$ ]]
+          [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(sha256sum "${LPK_PATH}" | cut -d ' ' -f1)" == "${EXPECTED_SHA256}" ]]
+          directory="${RUNNER_TEMP}/lazycat-handoff"
+          mkdir -p "${directory}"
+          name="${PACKAGE_ID}-v${VERSION}.lpk"
+          cp -- "${LPK_PATH}" "${directory}/${name}"
+          {
+            echo "path=${directory}/${name}"
+            echo "lpk-name=${name}"
+            echo "commit=$(git rev-parse HEAD)"
+          } >>"${GITHUB_OUTPUT}"
+      - name: Upload validated LPK
+        if: steps.handoff.outputs.path != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: lpk-${{ steps.lazycat.outputs.package-id }}-${{ steps.lazycat.outputs.version }}
+          path: ${{ steps.handoff.outputs.path }}
+          if-no-files-found: error
+      - name: Upload candidate and test evidence
+        if: always() && steps.plan.outputs.eligible == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deeptutor-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .lazycat-ci/candidate.json
+            .lazycat-ci/tests.json
+            .lazycat-ci/tested.json
+          if-no-files-found: ignore
+
+  submit-official:
+    permissions:
+      contents: write
+    name: Submit LazyCat official review
+    needs: update
+    if: needs.update.outputs.update-strategy == 'publish' && needs.update.outputs.official-store-enabled == 'true' && needs.update.outputs.lpk-name != '' && needs.update.outputs.official-review-pending != 'true' && needs.update.outputs.real-run == 'true'
+    runs-on: ubuntu-24.04
+    outputs:
+      state-file: ${{ steps.publish.outputs.state-file }}
+      review-status: ${{ steps.publish.outputs.review-status }}
+      store-results: ${{ steps.publish.outputs.store-results }}
+      official-review-pending: ${{ steps.publish.outputs.official-review-pending }}
+      official-review-version: ${{ steps.publish.outputs.official-review-version }}
+      result-file: ${{ steps.publish.outputs.result-file }}
+    steps:
+      - name: Checkout packaged adapter commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.update.outputs.packaged-commit }}
+          fetch-depth: 0
+
+      - name: Download validated LPK
+        uses: actions/download-artifact@v8
+        with:
+          name: lpk-${{ needs.update.outputs.package-id }}-${{ needs.update.outputs.version }}
+          path: .lazycat-artifact
+
+      - name: Publish to LazyCat official store
+        id: publish
+        uses: lazycat-adapter/lazycat-action@v1.11.0
+        env:
+          LZC_API_HOST: ${{ secrets.LZC_API_HOST }}
+          LZC_API_TOKEN: ${{ secrets.LZC_API_TOKEN }}
+          LAZYCAT_TOKEN: ${{ secrets.LAZYCAT_TOKEN }}
+          LAZYCAT_GUARD_OFFICIAL_REVIEW: "true"
+        with:
+          operation: publish-official
+          config: lazycat-action.yml
+          version: ${{ needs.update.outputs.version }}
+          changelog: ${{ needs.update.outputs.changelog || format('Release {0}', needs.update.outputs.version) }}
+          lpk-path: .lazycat-artifact/${{ needs.update.outputs.lpk-name }}
+          sha256: ${{ needs.update.outputs.sha256 }}
+
+      - name: Commit submitted state
+        if: steps.publish.outcome == 'success' && steps.publish.outputs.state-file != '' && needs.update.outputs.real-run == 'true'
+        shell: bash
+        env:
+          STATE_FILE: ${{ steps.publish.outputs.state-file }}
+          VERSION: ${{ needs.update.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -- "${STATE_FILE}"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: record LazyCat submission ${VERSION} [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+  publish-github-release:
+    permissions:
+      contents: write
+    name: Publish downloadable LPK (non-blocking)
+    needs: update
+    if: needs.update.outputs.lpk-name != '' && needs.update.outputs.real-run == 'true'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - name: Download validated LPK
+        uses: actions/download-artifact@v8
+        with:
+          name: lpk-${{ needs.update.outputs.package-id }}-${{ needs.update.outputs.version }}
+          path: .lazycat-artifact
+
+      - name: Checkout release publisher
+        uses: actions/checkout@v7
+        with:
+          repository: lazycat-adapter/lazycat-action
+          ref: v1.11.0
+          path: .lazycat-tool
+
+      - name: Create version tag and upload LPK only
+        id: release
+        uses: actions/github-script@v8
+        env:
+          LPK_PATH: .lazycat-artifact/${{ needs.update.outputs.lpk-name }}
+          PACKAGE_ID: ${{ needs.update.outputs.package-id }}
+          APPLICATION_VERSION: ${{ needs.update.outputs.version }}
+          PACKAGED_COMMIT: ${{ needs.update.outputs.packaged-commit }}
+          EXPECTED_SHA256: ${{ needs.update.outputs.sha256 }}
+          RELEASE_CHANGELOG: ${{ needs.update.outputs.changelog }}
+        with:
+          script: |
+            await require(`${process.env.GITHUB_WORKSPACE}/.lazycat-tool/scripts/publish-lpk-release.cjs`)({ github, context, core });
+
+      - name: Report optional release failure
+        if: failure()
+        shell: bash
+        run: |
+          echo '::warning::GitHub Release failed; the official store submission runs independently.'
+          echo 'GitHub Release failed. Check the release job and rerun it; LazyCat submission is independent.' >>"${GITHUB_STEP_SUMMARY}"

@@ -1,0 +1,48 @@
+version: 2
+project:
+  root: .
+  build_config: lzc-build.ci.yml
+  package_file: package.yml
+  output: dist/deeptutor.lpk
+  target_arch: amd64
+source:
+  kind: git
+  url: https://github.com/HKUDS/DeepTutor.git
+  select:
+    strategy: semver-tag
+    tag_regex: '^v?[0-9]+\.[0-9]+\.[0-9]+$'
+changelog:
+  mode: command
+  command: python3 lazycat/ci/changelog.py
+state:
+  file: .lazycat-action.lock.yml
+update:
+  strategy: publish
+  allow_downgrade: false
+build:
+  run_buildscript: true
+  prepare:
+    mode: images
+images:
+  - id: deeptutor
+    target: service
+    service: deeptutor
+    source: 'ghcr.io/884395595/lzc-deeptutor:{source_version}-{revision}'
+    delivery:
+      mode: lazycat
+      copy_timeout: 2h
+      copy_idle_timeout: 30m
+  - id: runner
+    target: service
+    service: sandbox-runner
+    source: 'ghcr.io/884395595/lzc-deeptutor-runner:{source_version}-{revision}'
+    delivery:
+      mode: lazycat
+      copy_timeout: 1h
+      copy_idle_timeout: 20m
+stores:
+  official:
+    enabled: true
+    skip_if_version_exists: true
+    continue_if_newer_version: true
+    create_if_missing: false

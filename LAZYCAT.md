@@ -1,15 +1,15 @@
 # DeepTutor 懒猫微服打包维护
 
-维护仓库地址：<https://gitee.com/rich_mona/lzc-deeptutor>。
+自动构建仓库：<https://github.com/884395595/lzc-deeptutor-adapter>。
+原迁移仓库：<https://gitee.com/rich_mona/lzc-deeptutor>。
 上游：<https://github.com/HKUDS/DeepTutor>。
 本次迁移的来源和逐项差异见 [迁移记录](lazycat/MIGRATION.md)。
 后续使用 `lazycat-action` 的流程和凭据要求见 [自动更新接入说明](lazycat/AUTOMATION.md)。
 
 ## 仓库结构
 
-保留完整上游 Git 历史，当前工作分支为 `lazycat/main`。`upstream` 指向官方仓库，
-`origin` 指向自己的 Gitee 仓库，`legacy` 指向旧打包仓库，仅用于追溯。
-这些 remote 已在当前本地副本设置；从 Gitee 重新克隆时，需要自行添加：
+保留最初迁移的上游 Git 历史，本自动化仓库默认分支为 `main`，`origin` 指向 GitHub。
+原 Gitee 工作副本的分支和 remote 不受影响。需要追溯上游与旧适配时，可以添加：
 
 ```bash
 git remote add upstream https://github.com/HKUDS/DeepTutor.git
@@ -29,7 +29,7 @@ git remote add legacy https://github.com/whoamihappyhacking/lzc-deeptutor.git
 `Dockerfile` 和 `Dockerfile.runner` 保持上游原样；生成的 `Dockerfile.lazycat`、
 `Dockerfile.runner.lazycat` 和 `dist/` 不提交到 Git。
 
-## 首次迁移到 Gitee
+## 历史：首次迁移到 Gitee
 
 登录 `rich_mona`，创建空仓库 `lzc-deeptutor`，不要初始化 README 或许可证。
 创建地址：<https://gitee.com/projects/new>。然后在本仓库执行：
@@ -41,7 +41,8 @@ git push -u origin HEAD:main
 
 已有完整的上游历史和许可证，不需要重新初始化 Git，也不需要推送上游所有标签。
 Gitee 的代码托管与镜像托管是两件事；源码内嵌打包不要求维护公网镜像仓库。
-上游自带的 `.github/workflows/` 在 Gitee 不会自动运行，本方案使用本地构建。
+本节记录此前的本地构建迁移。当前 GitHub 自动化入口见
+[自动更新说明](lazycat/AUTOMATION.md)；旧上游工作流已归档停用。
 
 ## 使用当前已发布镜像打包和安装
 
