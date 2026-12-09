@@ -1,6 +1,6 @@
 # DeepTutor 懒猫微服打包维护
 
-维护仓库计划地址：<https://gitee.com/rich_mona/lzc-deeptutor>。
+维护仓库地址：<https://gitee.com/rich_mona/lzc-deeptutor>。
 上游：<https://github.com/HKUDS/DeepTutor>。
 本次迁移的来源和逐项差异见 [迁移记录](lazycat/MIGRATION.md)。
 
@@ -68,7 +68,7 @@ export LAZYCAT_RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
 bash scripts/lazycat/build.sh
 ```
 
-这些设置只影响生成的构建文件；未设置时生成结果与原有配置相同。
+这些设置只影响生成的构建文件；未设置时使用默认下载站点。
 Debian 参数使用镜像站根地址，脚本会保留 `/debian` 和 `/debian-security` 路径。
 
 构建完成后，可在测试设备安装：
@@ -117,7 +117,7 @@ python3 scripts/lazycat/prepare.py
 `Upstream Dockerfile changed`，应审阅生成规则；不要直接跳过检查。
 同一上游版本的再次打包也应使用新的包版本，避免相同版本对应不同内容。
 
-重新构建、验证后提交并 `git push`。包版本与上游提交的关系记录在迁移记录中；
+重新构建、验证后提交并 `git push origin HEAD:main`。包版本与上游提交的关系记录在迁移记录中；
 这次使用的是最新 `main` 快照，不能把它视为与 `v1.7.5` 标签完全相同。
 
 ## 运行与升级验证

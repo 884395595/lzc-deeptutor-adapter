@@ -1,0 +1,30 @@
+{
+  "package": "cloud.lazycat.app.deeptutor",
+  "version": "1.7.5",
+  "platform": "linux/amd64",
+  "file": "cloud.lazycat.app.deeptutor-v1.7.5.lpk",
+  "size_bytes": 1380043776,
+  "sha256": "2c03f5bbfc6aaf46e2011e2930c3ef45169e0e696648de3b179a20a1bb89f9e2",
+  "packaging_commit": "a3b45fe36336aee345362d8b11bf14c2bdcb9eab",
+  "upstream_repository": "https://github.com/HKUDS/DeepTutor",
+  "upstream_commit": "2f3eada2f7e756d8ff1efa0045722357b6ecd3a6",
+  "lzc_cli": "2.0.9",
+  "docker": "29.10.1",
+  "build_network": "host",
+  "image_configs": {
+    "deeptutor": "sha256:17d19300e77f4350a70bfc0afe693996b13a7c8b68b63863835f19a05281e8d6",
+    "sandbox-runner": "sha256:78270c682b25d67bbf2de27f35ae4cd872b80778ea81bd4e136f77f63d8a40e3"
+  },
+  "embedded_layers": 41,
+  "verified_blobs": 45,
+  "checks": {
+    "backend_ready_readonly_root": true,
+    "frontend_html": true,
+    "frontend_api_proxy": true,
+    "frontend_websocket_upgrade": true,
+    "runner_python_office_libraries_shared_output": true,
+    "runner_readonly_mounts_workdir_nonroot": true,
+    "restart_data_settings_persist": true
+  },
+  "device_upgrade_validation": "pending"
+}
