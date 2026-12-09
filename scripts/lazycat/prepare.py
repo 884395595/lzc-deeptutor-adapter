@@ -59,6 +59,10 @@ def prepare_dockerfiles() -> None:
         (ROOT / "Dockerfile.runner").read_text(),
         "FROM python:3.11-slim\n", "FROM python:3.11-slim-bookworm\n", count=1
     )
+    runner += (
+        "\n# Bound numerical-library thread defaults inside restricted Python commands.\n"
+        "COPY lazycat/runner-sitecustomize.py /usr/local/lib/python3.11/site-packages/sitecustomize.py\n"
+    )
     # Match the main image's HTTPS/retry policy; plain HTTP package downloads
     # can stall on networks where HTTPS works normally.
     runner = replace_checked(

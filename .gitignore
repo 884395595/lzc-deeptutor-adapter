@@ -300,3 +300,5 @@ dmypy.json
 /Dockerfile.lazycat
 /Dockerfile.runner.lazycat
 *.lpk
+/.lzc-cli-cache/
+/.lzc-cli-build*

@@ -152,3 +152,7 @@ temp/
 # ============================================
 LICENSE
 Communication.md
+
+# Local Lazycat packaging output can contain embedded image layers.
+.lzc-cli-cache/
+.lzc-cli-build*

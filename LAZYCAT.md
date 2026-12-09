@@ -128,6 +128,10 @@ python3 scripts/lazycat/prepare.py
 工具目录，不再挂载整个 `data/users`。新聊天工作区由上游放在
 `/workspace/outputs/.deeptutor/chat/` 下，与两个容器的路径保持一致。
 
+沙箱 Python 启动时通过 `lazycat/runner-sitecustomize.py` 将 BLAS、OpenMP 等
+数值库默认线程数设为 1，避免在每条命令默认 512 MiB 的地址空间限制下
+因线程内存分配失败而无法加载 NumPy/Pandas。调用者显式传入的线程数仍优先。
+
 文件选择器使用浏览器注入和 `/_lzc/files/home`，没有增加容器文稿访问权限。
 沿用商店包的 `ios`、`android` 不支持标记；移动端需单独验收后再放开。
 当前采用上游默认的单 worker、内存协调及 SQLite，无须新增 Redis 或 PocketBase。
