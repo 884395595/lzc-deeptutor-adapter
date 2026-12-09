@@ -3,6 +3,7 @@
 维护仓库地址：<https://gitee.com/rich_mona/lzc-deeptutor>。
 上游：<https://github.com/HKUDS/DeepTutor>。
 本次迁移的来源和逐项差异见 [迁移记录](lazycat/MIGRATION.md)。
+后续使用 `lazycat-action` 的流程和凭据要求见 [自动更新接入说明](lazycat/AUTOMATION.md)。
 
 ## 仓库结构
 
@@ -44,7 +45,7 @@ Gitee 的代码托管与镜像托管是两件事；源码内嵌打包不要求�
 
 ## 使用当前已发布镜像打包和安装
 
-根目录 `lzc-manifest.yml` 已固定到阿里云仓库的两个 1.7.5 镜像摘要。
+根目录 `lzc-manifest.yml` 已使用懒猫官方镜像仓库返回的两个 1.7.5 镜像地址。
 默认打包不再构建或嵌入镜像，生成约 1.2 MiB 的 LPK：
 
 ```bash
@@ -52,7 +53,8 @@ bash scripts/lazycat/build.sh
 lzc-cli lpk install dist/deeptutor.lpk --apk n
 ```
 
-镜像需要能被目标微服拉取。商店上架仍需先转存至官方镜像仓库。
+镜像需要能被目标微服拉取。当前清单已使用官方镜像；如覆盖为其他公网
+镜像，上架前仍需先转存至官方镜像仓库。
 
 ## 从源码构建内嵌镜像 LPK
 

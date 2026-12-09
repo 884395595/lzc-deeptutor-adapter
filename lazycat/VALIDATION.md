@@ -3,7 +3,19 @@
 日期：2026-12-09。本次在工作站完成两个镜像及内嵌镜像 LPK 的实际构建。
 CLI：`lzc-cli 2.0.9`；Docker：`29.10.1`；目标：`linux/amd64`。
 
-## 当前阿里云镜像版产物
+## 当前懒猫镜像版产物
+
+- 文件：`cloud.lazycat.app.deeptutor-v1.7.5-lazycat.lpk`，1247232 字节，约 1.19 MiB。
+- SHA-256：`2da700a2ef52e5f6f77aab0ec940ac8e1149a587ad263c256c60b900aa70cf04`。
+- 通过 `lzc-cli appstore copy-image` 将两个阿里云镜像转存至官方仓库。
+- 转存后的镜像与源镜像文件系统层、平台和运行配置一致。
+- 与已安装测试的阿里云 LPK 比较，只替换了两个镜像地址，包元数据、
+  路由、挂载、权限、Compose 覆盖、图标及文件选择器脚本均一致。
+- `lzc-cli lpk lint` 无警告。本轮仅生成 LPK，没有安装该变体。
+
+镜像地址和转存来源记录见 [官方镜像版构建记录](releases/1.7.5-lazycat.json)。
+
+## 阿里云镜像版设备验收
 
 - 文件：`cloud.lazycat.app.deeptutor-v1.7.5-aliyun.lpk`，约 1.2 MiB。
 - SHA-256：`9d02f6cdb01a2c785eb19162c577212e9fca2bc80e009071945d0caeef454b05`。

@@ -1,0 +1,27 @@
+{
+  "package": "cloud.lazycat.app.deeptutor",
+  "version": "1.7.5",
+  "platform": "linux/amd64",
+  "mode": "registry",
+  "variant": "lazycat",
+  "file": "cloud.lazycat.app.deeptutor-v1.7.5-lazycat.lpk",
+  "size_bytes": 1247232,
+  "sha256": "2da700a2ef52e5f6f77aab0ec940ac8e1149a587ad263c256c60b900aa70cf04",
+  "source_variant": "1.7.5-aliyun.json",
+  "source_images": {
+    "deeptutor": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor:1.7.5@sha256:924f21d5163b71f8689de44b9beed0c36f9dc1b24345103f7737b57a559e36db",
+    "sandbox-runner": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor-runner:1.7.5@sha256:08a9116fc2eb59e6d9e329ebafda5989e8166e33d1687e8c4763d41d38ace878"
+  },
+  "images": {
+    "deeptutor": "registry.lazycat.cloud/medium/rich_lzc/lzc-deeptutor:4835dbd9fe9fca43",
+    "sandbox-runner": "registry.lazycat.cloud/medium/rich_lzc/lzc-deeptutor-runner:196cc6263579dad2"
+  },
+  "transfer_method": "lzc-cli appstore copy-image --arch amd64",
+  "verification": {
+    "filesystem_layers_match_source": true,
+    "runtime_configuration_match_source": true,
+    "runtime_settings_match_tested_package": true,
+    "lpk_lint_clean": true
+  },
+  "installed_this_variant": false
+}
