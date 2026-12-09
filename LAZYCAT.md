@@ -53,6 +53,7 @@ bash scripts/lazycat/build.sh
 ```
 
 输出 `dist/deeptutor.lpk`。`lzc-build.yml` 使用本地 builder，
+构建入口会在需要时预拉取 Python 基础镜像，供 CLI 2.0.9 打包后的镜像检查使用。
 CLI 2.0.9 的纯本地构建默认目标为 `linux/amd64`，不会自动探测设备架构。
 ARM64 设备应通过下面的镜像构建方式指定 `--platform linux/arm64`。
 

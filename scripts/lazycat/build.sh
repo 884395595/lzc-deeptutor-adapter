@@ -4,6 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 if [ "$#" -eq 0 ]; then
+    # CLI 2.0.9 inspects the final base in Docker's image store after BuildKit
+    # finishes. A BuildKit-only cache is insufficient on a fresh workstation.
+    if ! docker image inspect python:3.11-slim-bookworm > /dev/null 2>&1; then
+        docker pull python:3.11-slim-bookworm
+    fi
     exec lzc-cli project build -o dist/deeptutor.lpk
 elif [ "$#" -eq 2 ]; then
     python3 scripts/lazycat/prepare.py --main-image "$1" --runner-image "$2"
