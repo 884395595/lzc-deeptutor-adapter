@@ -18,7 +18,7 @@ application:
               fileInput: true
 services:
   deeptutor:
-    image: embed:deeptutor
+    image: crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor:1.7.5@sha256:924f21d5163b71f8689de44b9beed0c36f9dc1b24345103f7737b57a559e36db
     environment:
       - TZ=Asia/Shanghai
       - DEEPTUTOR_SANDBOX_RUNNER_URL=http://sandbox-runner.cloud.lazycat.app.deeptutor.lzcapp:8900
@@ -36,13 +36,13 @@ services:
       retries: 3
       start_period: 90s
   sandbox-runner:
-    image: embed:sandbox-runner
+    image: crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor-runner:1.7.5@sha256:08a9116fc2eb59e6d9e329ebafda5989e8166e33d1687e8c4763d41d38ace878
     environment:
       - DEEPTUTOR_RUNNER_ALLOWED_WORKDIRS=/workspace/outputs
     binds:
-      - /lzcapp/var/data/user/workspace:/workspace:ro
+      - /lzcapp/var/data/user/workspace:/workspace
       - /lzcapp/var/data/user/workspace/outputs:/workspace/outputs
-      - /lzcapp/var/data/cli-apps:/app/data/cli-apps:ro
+      - /lzcapp/var/data/cli-apps:/app/data/cli-apps
     healthcheck:
       test:
         - CMD

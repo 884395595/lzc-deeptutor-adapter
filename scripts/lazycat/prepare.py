@@ -106,6 +106,30 @@ def prepare_dockerfiles() -> None:
     (ROOT / "Dockerfile.runner.lazycat").write_text(runner)
 
 
+def service_image(manifest: str, service: str, reference: str) -> str:
+    pattern = rf"(?m)^(  {re.escape(service)}:\n    image: )[^\n]+$"
+    result, count = re.subn(pattern, lambda match: match[1] + reference, manifest)
+    if count != 1:
+        raise ValueError(f"Expected exactly one image for service {service!r}")
+    return result
+
+
+def embedded_build() -> None:
+    dist = ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    manifest = (ROOT / "lzc-manifest.yml").read_text()
+    for service in ("deeptutor", "sandbox-runner"):
+        manifest = service_image(manifest, service, f"embed:{service}")
+    (dist / "lzc-manifest.source.yml").write_text(manifest)
+    build = (ROOT / "lzc-build.yml").read_text()
+    build = replace_checked(build, "manifest: lzc-manifest.yml", "manifest: dist/lzc-manifest.source.yml", count=1)
+    images = "images:\n"
+    for service, dockerfile in (("deeptutor", "Dockerfile.lazycat"), ("sandbox-runner", "Dockerfile.runner.lazycat")):
+        images += f"  {service}:\n    dockerfile: ./{dockerfile}\n    context: .\n    builder: local\n"
+    build = replace_checked(build, "compose_override:\n", images + "compose_override:\n", count=1)
+    (dist / "lzc-build.source.yml").write_text(build)
+
+
 def registry_build(main_image: str, runner_image: str) -> None:
     # A registry LPK needs no device login and no embedded image build. Keep
     # compose overrides identical to the source-build variant.
@@ -116,8 +140,8 @@ def registry_build(main_image: str, runner_image: str) -> None:
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     manifest = (ROOT / "lzc-manifest.yml").read_text()
-    manifest = replace_checked(manifest, "image: embed:deeptutor", f"image: {main_image}", count=1)
-    manifest = replace_checked(manifest, "image: embed:sandbox-runner", f"image: {runner_image}", count=1)
+    manifest = service_image(manifest, "deeptutor", main_image)
+    manifest = service_image(manifest, "sandbox-runner", runner_image)
     (dist / "lzc-manifest.registry.yml").write_text(manifest)
     build = (ROOT / "lzc-build.yml").read_text()
     build = build[build.index("manifest:"):]
@@ -128,14 +152,19 @@ def registry_build(main_image: str, runner_image: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", action="store_true", help="Prepare a source build with embedded images")
     parser.add_argument("--main-image", help="Published main image, preferably with @sha256 digest")
     parser.add_argument("--runner-image", help="Published runner image, preferably with @sha256 digest")
     args = parser.parse_args()
     if bool(args.main_image) != bool(args.runner_image):
         parser.error("--main-image and --runner-image must be supplied together")
+    if args.source and args.main_image:
+        parser.error("--source cannot be combined with registry image overrides")
     prepare_dockerfiles()
     (ROOT / "dist").mkdir(exist_ok=True)
-    if args.main_image:
+    if args.source:
+        embedded_build()
+    elif args.main_image:
         registry_build(args.main_image, args.runner_image)
     print("Lazycat build inputs prepared")
 
