@@ -87,9 +87,9 @@ python3 scripts/lazycat/prepare.py
 export REGISTRY_PREFIX=your-public-registry/your-namespace
 export IMAGE_TAG=1.7.5-lzc1
 docker buildx build --platform linux/amd64 -f Dockerfile.lazycat \
-  -t "$REGISTRY_PREFIX/deeptutor:$IMAGE_TAG" --push .
+  --provenance=false --sbom=false -t "$REGISTRY_PREFIX/deeptutor:$IMAGE_TAG" --push .
 docker buildx build --platform linux/amd64 -f Dockerfile.runner.lazycat \
-  -t "$REGISTRY_PREFIX/deeptutor-runner:$IMAGE_TAG" --push .
+  --provenance=false --sbom=false -t "$REGISTRY_PREFIX/deeptutor-runner:$IMAGE_TAG" --push .
 bash scripts/lazycat/build.sh \
   "$REGISTRY_PREFIX/deeptutor:$IMAGE_TAG" \
   "$REGISTRY_PREFIX/deeptutor-runner:$IMAGE_TAG"
@@ -98,6 +98,12 @@ bash scripts/lazycat/build.sh \
 建议实际分发时传入 `registry/name@sha256:...` 固定镜像内容。构建脚本会生成
 `dist/lzc-manifest.registry.yml` 和 `dist/lzc-build.registry.yml`，保留与内嵌方案
 相同的注入、存储及 Compose 覆盖。镜像必须能被微服拉取。
+
+部分阿里云 ACR 仓库拒绝 BuildKit 默认生成的构建证明，报错
+`unknown manifest class for application/vnd.oci.empty.v1+json`。上面的构建命令
+关闭了 provenance/SBOM，以兼容这种仓库。对于已经构建并标记好的镜像，
+可以用 `docker push --platform linux/amd64 <完整镜像地址>` 只推送运行平台的
+镜像清单，不必重新构建；镜像索引中的附加证明不会随这次推送上传。
 
 如果以后提交到应用商店，需要先对两个公网镜像分别执行
 `lzc-cli appstore copy-image <镜像地址>`，再把返回的两个
