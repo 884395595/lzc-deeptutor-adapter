@@ -16,6 +16,8 @@ import uuid
 
 import yaml
 
+from pipeline import upgrade_baseline_image
+
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".lazycat-ci"
 
@@ -59,7 +61,9 @@ def main():
     candidate = json.loads((WORK / "candidate.json").read_text())["source"]
     images = {"deeptutor": os.environ["MAIN_IMAGE"], "runner": os.environ["RUNNER_IMAGE"]}
     manifest = yaml.safe_load((ROOT / "lzc-manifest.yml").read_text())
-    baseline = manifest["services"]["deeptutor"]["image"]
+    lock = ROOT / ".lazycat-action.lock.yml"
+    state = yaml.safe_load(lock.read_text()) if lock.exists() else {}
+    baseline = upgrade_baseline_image(manifest["services"]["deeptutor"]["image"], state)
     for image in [baseline, *images.values()]:
         if "@sha256:" in image or image == baseline:
             subprocess.run(["docker", "pull", "--platform", "linux/amd64", image], check=True)

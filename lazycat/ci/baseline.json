@@ -4,6 +4,10 @@
   "source_revision": "2f3eada2f7e756d8ff1efa0045722357b6ecd3a6",
   "minimum_upstream_version_exclusive": "1.7.5",
   "note": "Locally tested main snapshot, 187 commits after v1.7.5; this is not a claim of store publication.",
+  "public_pull_images": {
+    "deeptutor": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor:1.7.5@sha256:924f21d5163b71f8689de44b9beed0c36f9dc1b24345103f7737b57a559e36db",
+    "runner": "crpi-drveqplxm1g6ip28.cn-qingdao.personal.cr.aliyuncs.com/rich_lzc/lzc-deeptutor-runner:1.7.5@sha256:08a9116fc2eb59e6d9e329ebafda5989e8166e33d1687e8c4763d41d38ace878"
+  },
   "images": {
     "deeptutor": "registry.lazycat.cloud/medium/rich_lzc/lzc-deeptutor:4835dbd9fe9fca43",
     "runner": "registry.lazycat.cloud/medium/rich_lzc/lzc-deeptutor-runner:196cc6263579dad2"

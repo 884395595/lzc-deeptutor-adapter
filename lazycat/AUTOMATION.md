@@ -25,7 +25,8 @@ GitHub 保存 CI 配置和状态；Gitee 保留原迁移仓库，没有自动双
 3. Actions → **Update DeepTutor for LazyCat** → Run workflow，保留 `dry-run`。
    当前应正常等待高于 1.7.5 的版本，不构建、不送审、不生成虚假状态锁。
 4. Actions → **Initialize DeepTutor GHCR packages** → Run workflow。
-   该一次性任务仅把已测试镜像复制到你的 GHCR，便于预先设置公开读取；不送审。
+   该一次性任务从阿里云公开仓库按固定摘要将已测试镜像复制到你的 GHCR，
+   便于预先设置公开读取；不送审。GitHub Runner 不直接读取需要鉴权的懒猫仓库。
 5. GitHub 个人主页 → Packages → 分别打开 `lzc-deeptutor` 和 `lzc-deeptutor-runner` →
    Package settings → Change visibility → Public。两个包都需要公开。
    如账号策略要求，确认 Manage Actions access 允许本适配仓库写入。
@@ -57,6 +58,9 @@ GitHub 保存 CI 配置和状态；Gitee 保留原迁移仓库，没有自动双
 升级测试用隔离容器和临时数据，覆盖当前 manifest 基线创建笔记本、学习记录，
 升级及重建后读取，前端和就绪接口，512 MiB 限制下 NumPy/Pandas 执行，
 以及 runner 输入只读、输出可写。它不覆盖真实模型密钥下的 LLM 生成或全部登录模式。
+
+首次基线从阿里云固定摘要拉取；后续基线按真实状态锁将当前 manifest 镜像映射到
+同版本 GHCR 源摘要，不直接从懒猫仓库拉取。无法匹配时停止测试。
 
 两个镜像按推送返回的摘要测试；上游在计划后改变时，更新日志校验拒绝继续。
 `lzc-build.ci.yml` 由普通 `lzc-build.yml` 派生，保留全部运行时覆盖配置；

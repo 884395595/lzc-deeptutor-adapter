@@ -10,6 +10,24 @@ spec.loader.exec_module(pipeline)
 
 
 class DeliveryGuards(unittest.TestCase):
+    def test_initial_upgrade_uses_the_tested_public_digest(self):
+        image = pipeline.upgrade_baseline_image(pipeline.BASELINE["images"]["deeptutor"], {})
+        self.assertEqual(image, pipeline.BASELINE["public_pull_images"]["deeptutor"])
+        self.assertIn("@sha256:", image)
+
+    def test_later_upgrade_matches_runtime_to_immutable_source(self):
+        runtime = "registry.lazycat.cloud/example/deeptutor:next"
+        source = "ghcr.io/884395595/lzc-deeptutor:1.7.6-123456789abc"
+        digest = "sha256:" + "a" * 64
+        state = {"images": [{"id": "deeptutor", "runtime_ref": runtime,
+                             "source_ref": source, "source_digest": digest}]}
+        self.assertEqual(pipeline.upgrade_baseline_image(runtime, state), source + "@" + digest)
+        with self.assertRaises(ValueError):
+            pipeline.upgrade_baseline_image(runtime + "-mismatch", state)
+        state["images"][0]["source_digest"] = ""
+        with self.assertRaises(ValueError):
+            pipeline.upgrade_baseline_image(runtime, state)
+
     def test_stable_floor(self):
         for value in ("1.5.8", "1.7.4", "1.7.5"):
             self.assertFalse(pipeline.eligible({"version": value}))

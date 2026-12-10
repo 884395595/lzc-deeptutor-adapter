@@ -37,6 +37,23 @@ def eligible(source):
     return version(source["version"]) > version(BASELINE["minimum_upstream_version_exclusive"])
 
 
+def upgrade_baseline_image(runtime_ref, state):
+    """Resolve the current package's tested source without pulling LazyCat images."""
+    if runtime_ref == BASELINE["images"]["deeptutor"]:
+        return BASELINE["public_pull_images"]["deeptutor"]
+    for image in state.get("images", []):
+        if image.get("id") != "deeptutor" or image.get("runtime_ref") != runtime_ref:
+            continue
+        source = image["source_ref"].split("@")[0]
+        digest = image["source_digest"]
+        if not source.startswith("ghcr.io/884395595/lzc-deeptutor:"):
+            raise ValueError("Previous package has an unexpected public source repository")
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            raise ValueError("Previous package is missing its immutable source digest")
+        return source + "@" + digest
+    raise ValueError("Cannot match the current runtime image to a recorded public source")
+
+
 def output(**values):
     for key, value in values.items():
         line = f"{key}={str(value).lower() if isinstance(value, bool) else value}"

@@ -34,7 +34,7 @@ jobs:
           from pathlib import Path
           baseline = json.loads(Path('lazycat/ci/baseline.json').read_text())
           for key, name in [('deeptutor', 'lzc-deeptutor'), ('runner', 'lzc-deeptutor-runner')]:
-              source = baseline['images'][key]
+              source = baseline['public_pull_images'][key]
               target = f"ghcr.io/884395595/{name}:baseline-1.7.5-2f3eada2f7e7"
               subprocess.run(['crane', 'copy', '--platform', 'linux/amd64', source, target], check=True)
           PY
